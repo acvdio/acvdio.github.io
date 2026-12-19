@@ -295,6 +295,8 @@
       <button class="g-yellow" id="gGetBtn" type="button">点击获取卡密</button>
       <button class="g-blue" id="gTut" type="button">查看获取卡密教程</button>
       <img class="g-qr" id="gQr" alt="扫码获取">
+      <!-- 二维码识别不出来时的备选：直接跳小程序领（后台「获取路径」配了才显示） -->
+      <a class="g-yellow" id="ggMp" href="#" style="display:none;text-decoration:none">直接打开小程序领卡密</a>
       <div class="g-tip" id="gTip"></div>
     </div>
   </div>
@@ -906,43 +908,48 @@
         .then(function () { gateBusy = false; btn.disabled = false; });
     }
 
-    /* 黄色「点击获取」：微信内且配了路径 → 直接跳；否则展示扫码图；都没有就给提示
-       蓝色「查看教程」：同上面板，但不自动跳走，多给一段编号步骤 */
+    /* 黄色「点击获取」/ 蓝色「查看教程」：展示领取面板
+     *   两种方式并存：长按识别二维码 / 直接打开小程序（长按识别不出来的访客用这个）
+     *   · 有二维码图 → 展示图；同时配了跳转路径就给「直接打开小程序」按钮
+     *   · 只有跳转路径 → 直接给按钮；微信内且非教程模式沿用原来的自动跳转
+     *   · 图和路径都有时不再自动跳走，让用户自己选
+     */
     function openGet(tut) {
       var qr = document.getElementById('gQr');
       var tip = document.getElementById('gTip');
+      var mp = document.getElementById('ggMp');
       var wx = /MicroMessenger/i.test(navigator.userAgent || '');
       var w = gateWord();
-      if (wx && gateCtx.link && !tut) { location.href = gateCtx.link; return; }
-      if (gateCtx.img) {
+      var hasLink = !!gateCtx.link;
+      var hasImg = !!gateCtx.img;
+
+      mp.href = gateCtx.link || '#';
+      mp.textContent = '直接打开小程序领' + w;
+      mp.style.display = hasLink ? 'block' : 'none';
+
+      if (hasImg) {
         qr.onerror = function () { qr.style.display = 'none'; };
         qr.src = /^https?:/i.test(gateCtx.img) ? gateCtx.img : (SYNC_BASE + gateCtx.img);
         qr.style.display = 'block';
-        tip.textContent = tut
-          ? ('① 长按识别二维码 → ② 按提示领取' + w + ' → ③ 回到本页粘贴输入即可自动解锁')
-          : (wx ? ('长按识别上图，按提示领取' + w) : '');
+        tip.textContent = hasLink
+          ? (tut ? ('① 长按识别二维码领取' + w + '（识别不了就点上面按钮直接进小程序）→ ② 回到本页粘贴输入即可自动解锁')
+                 : '长按识别不了二维码？点上面的按钮直接打开小程序领取')
+          : (tut ? ('① 长按识别二维码 → ② 按提示领取' + w + ' → ③ 回到本页粘贴输入即可自动解锁')
+                 : (wx ? ('长按识别上图，按提示领取' + w) : ''));
         tip.style.display = tip.textContent ? 'block' : 'none';
-        /* 教程模式：已有二维码也把「打开小程序」按钮露出来，微信内可直接点 */
-        if (tut && gateCtx.link) {
-          var mp = document.getElementById('ggMpInline');
-          if (!mp) {
-            mp = document.createElement('a');
-            mp.id = 'ggMpInline';
-            mp.className = 'g-yellow';
-            mp.style.textDecoration = 'none';
-            mp.textContent = '打开小程序领取' + w;
-            mp.href = gateCtx.link;
-            qr.parentNode.insertBefore(mp, qr);
-          }
-          mp.style.display = 'block';
-        }
         return;
       }
-      tip.textContent = gateCtx.link
-        ? (tut
-            ? ('① 复制本页链接 → ② 在微信中打开 → ③ 点「点击获取' + w + '」领取 → ④ 回到本页输入')
-            : ('请复制本页链接，在微信中打开后点击「点击获取' + w + '」'))
-        : ('请联系发布者获取' + w);
+      if (hasLink) {
+        qr.style.display = 'none';
+        tip.textContent = tut
+          ? ('① 点按钮打开小程序 → ② 按提示领取' + w + ' → ③ 回到本页粘贴输入即可自动解锁')
+          : (wx ? '' : '非微信环境下若打不开，可复制本页链接到微信里再试');
+        tip.style.display = tip.textContent ? 'block' : 'none';
+        if (wx && !tut) location.href = gateCtx.link;
+        return;
+      }
+      qr.style.display = 'none';
+      tip.textContent = '请联系发布者获取' + w;
       tip.style.display = 'block';
     }
 
